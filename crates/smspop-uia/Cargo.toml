@@ -27,6 +27,8 @@ windows = { workspace = true, features = [
     "Win32_System_Com",
     # SafeArrayGetLBound/UBound/GetElement（虽然名字像 Com，实际在 Ole 下）
     "Win32_System_Ole",
+    # VARIANT（MSAA 回退里 IAccessible 的参数与返回值）
+    "Win32_System_Variant",
     # ClientToScreen / MonitorFromPoint / GetMonitorInfoW
     "Win32_Graphics_Gdi",
     # GetDpiForWindow

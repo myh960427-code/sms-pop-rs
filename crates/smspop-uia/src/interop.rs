@@ -56,8 +56,8 @@ pub fn foreground_is_ours() -> bool {
     pid == std::process::id()
 }
 
-/// 前台窗口的类名。
-fn class_name(hwnd: HWND) -> Option<String> {
+/// 窗口的类名。
+pub(crate) fn class_name(hwnd: HWND) -> Option<String> {
     let mut buffer = [0u16; 256];
 
     let length = unsafe { GetClassNameW(hwnd, &mut buffer) };

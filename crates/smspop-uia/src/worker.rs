@@ -24,7 +24,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, IUIAutomationElement};
 
-use crate::{insert, probe, InsertOutcome, ProbeOutcome};
+use crate::{insert, msaa, probe, InsertOutcome, ProbeOutcome};
 
 /// 工作线程收到的活。
 enum Command {
@@ -69,6 +69,13 @@ impl WriteValidity {
         };
         matches && self.active()
     }
+}
+
+/// 上一次探测留下的目标：UIA 元素（留在本线程）或 MSAA 回退目标（纯数据）。
+enum Target {
+    None,
+    Uia(IUIAutomationElement),
+    Msaa(msaa::MsaaTarget),
 }
 
 /// 探测与写入的唯一入口。
@@ -203,32 +210,55 @@ fn main(
 
     let _ = ready.send(Ok(()));
 
-    // 上一次探测到的元素 —— 用户点击时写的就是它
-    let mut target: Option<IUIAutomationElement> = None;
+    // 上一次探测到的目标 —— 用户点击时写的就是它
+    let mut target = Target::None;
     let mut target_id = 0u64;
 
     while let Ok(command) = commands.recv() {
         match command {
             Command::Probe { code, reply } => {
-                let mut result = probe::run(&automation, mode, &code);
-                let same = match (&target, &result.element) {
-                    (Some(previous), Some(current)) => {
+                let uia = probe::run(&automation, mode, &code);
+                let uia_usable = matches!(
+                    &uia.outcome,
+                    ProbeOutcome::Found(focus) if focus.editable && focus.caret.is_some()
+                );
+
+                // UIA 能给出可写目标就用 UIA；否则试一下 MSAA 回退（Chromium/CEF 界面）。
+                let (outcome, next) = if uia_usable {
+                    let next = uia.element.map_or(Target::None, Target::Uia);
+                    (uia.outcome, next)
+                } else {
+                    match msaa::probe(&code) {
+                        Some(hit) => (hit.outcome, Target::Msaa(hit.target)),
+                        None => {
+                            let next = uia.element.map_or(Target::None, Target::Uia);
+                            (uia.outcome, next)
+                        }
+                    }
+                };
+
+                let same = match (&target, &next) {
+                    (Target::Uia(previous), Target::Uia(current)) => {
                         unsafe { automation.CompareElements(previous, current) }
                             .map(|v| v.as_bool())
                             .unwrap_or(false)
                     }
+                    (Target::Msaa(previous), Target::Msaa(current)) => previous == current,
                     _ => false,
                 };
+
                 if !same {
                     target_id = target_id.wrapping_add(1);
                 }
-                if let ProbeOutcome::Found(ref mut focus) = result.outcome {
+
+                let mut outcome = outcome;
+                if let ProbeOutcome::Found(ref mut focus) = outcome {
                     focus.target_id = target_id;
                 }
-                target = result.element;
+                target = next;
 
                 // 接收端可能已经超时走了，发失败也没关系
-                let _ = reply.send(result.outcome);
+                let _ = reply.send(outcome);
             }
 
             Command::Insert {
@@ -241,15 +271,29 @@ fn main(
                 let outcome = if expected != target_id || !validity.active() {
                     InsertOutcome::no("目标已改变或请求已取消，请手动粘贴")
                 } else {
-                    insert::run(
-                        &automation,
-                        target.as_ref(),
-                        &code,
-                        mode,
-                        type_delay,
-                        automatic,
-                        &validity,
-                    )
+                    match &target {
+                        Target::Uia(element) => insert::run(
+                            &automation,
+                            Some(element),
+                            &code,
+                            mode,
+                            type_delay,
+                            automatic,
+                            &validity,
+                        ),
+                        Target::Msaa(msaa_target) => {
+                            msaa::insert(msaa_target, &code, mode, type_delay, automatic, &validity)
+                        }
+                        Target::None => insert::run(
+                            &automation,
+                            None,
+                            &code,
+                            mode,
+                            type_delay,
+                            automatic,
+                            &validity,
+                        ),
+                    }
                 };
                 let _ = reply.send(outcome);
             }

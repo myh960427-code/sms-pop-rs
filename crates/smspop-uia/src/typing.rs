@@ -141,7 +141,7 @@ fn move_caret_to_end(element: &IUIAutomationElement) -> bool {
 }
 
 /// 按一下某个虚拟键（down + up）。
-fn tap_vk(vk: VIRTUAL_KEY) {
+pub(crate) fn tap_vk(vk: VIRTUAL_KEY) {
     let down = key_input(vk, 0, KEYBD_EVENT_FLAGS(0));
     let up = key_input(vk, 0, KEYEVENTF_KEYUP);
 
@@ -153,7 +153,7 @@ fn tap_vk(vk: VIRTUAL_KEY) {
 /// 发送一个 UTF-16 单元的按下 / 抬起。
 ///
 /// 返回 false 表示系统没有把两个事件都插进去（通常是被 UIPI 挡了）。
-fn send_unicode(unit: u16) -> bool {
+pub(crate) fn send_unicode(unit: u16) -> bool {
     let down = key_input(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE);
     let up = key_input(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
 

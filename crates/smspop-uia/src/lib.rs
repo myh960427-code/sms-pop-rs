@@ -15,6 +15,9 @@
 //!              ④ 你点它 → 才真正写进输入框      ← 这个 crate 的 insert
 //!                 你不点 → 自己消失，什么都不会变
 //! 自动模式则在监听期内对首个合适输入框尝试一次，不显示候选条。
+//!
+//! UIA 完全看不到的界面（典型是网易云音乐这类 Chromium/CEF 客户端）会回退到 MSAA
+//! （见 `msaa` 模块），流程完全一样。
 //! ```
 //!
 //! ## 四条纪律
@@ -28,6 +31,7 @@
 
 mod insert;
 mod interop;
+mod msaa;
 mod probe;
 mod typing;
 mod worker;
@@ -60,10 +64,11 @@ pub struct FocusTarget {
 
     pub is_read_only: bool,
 
-    /// 光标位置（物理像素）。拿不到就是 `None`，此时不给候选。
+    /// 光标位置（物理像素）；MSAA 回退时是焦点输入框的矩形。
+    /// 拿不到就是 `None`，此时不给候选。
     pub caret: Option<PixelRect>,
 
-    /// 光标是从哪拿到的：`"uia"` 或 `"win32"`。
+    /// 光标是从哪拿到的：`"uia"`、`"win32"` 或 `"msaa"`。
     pub caret_source: Option<&'static str>,
 
     /// 焦点所在显示器的 DPI。
