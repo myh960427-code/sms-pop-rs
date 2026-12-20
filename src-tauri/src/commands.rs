@@ -129,10 +129,10 @@ pub fn open_project_link(window: tauri::WebviewWindow, target: String) -> Result
         return Err("Project links are only available in settings".into());
     }
     let url = match target.as_str() {
-        "repository" => "https://github.com/fxaxg/sms-pop-rs",
-        "contributors" => "https://github.com/fxaxg/sms-pop-rs/graphs/contributors",
-        "issues" => "https://github.com/fxaxg/sms-pop-rs/issues",
-        "author" => "https://github.com/fxaxg",
+        "repository" => "https://github.com/myh960427-code/sms-pop-rs",
+        "contributors" => "https://github.com/myh960427-code/sms-pop-rs/graphs/contributors",
+        "issues" => "https://github.com/myh960427-code/sms-pop-rs/issues",
+        "author" => "https://github.com/myh960427-code",
         _ => return Err("Unknown project link".into()),
     };
     crate::app_launcher::open(&smspop_core::app_rules::AppRule {
